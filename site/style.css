@@ -292,6 +292,7 @@ main.container {
 }
 
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -305,6 +306,51 @@ main.container {
     transform 0.16s ease,
     box-shadow 0.16s ease,
     border-color 0.16s ease;
+}
+
+.card-actions {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  display: flex;
+  gap: 4px;
+  opacity: 0;
+  transition: opacity 0.15s ease;
+}
+
+.card:hover .card-actions,
+.card:focus-within .card-actions {
+  opacity: 1;
+}
+
+.card-action {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.95);
+  color: #4b5563;
+  cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06);
+  transition:
+    color 0.15s ease,
+    border-color 0.15s ease,
+    background-color 0.15s ease;
+}
+
+.card-action:hover {
+  border-color: #cbd5e1;
+  background: #fff;
+  color: var(--text);
+}
+
+.card-action:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .card:hover {
@@ -529,6 +575,106 @@ body.dialog-open {
   color: var(--text);
 }
 
+/* 复制格式菜单 */
+.copy-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: min(310px, calc(100vw - 16px));
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+}
+
+.copy-menu[hidden] {
+  display: none;
+}
+
+.copy-menu-item {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.copy-menu-item:hover,
+.copy-menu-item:focus-visible {
+  background: #f1f5f9;
+  outline: none;
+}
+
+.copy-menu-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.copy-menu-sample {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 轻提示 */
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  z-index: 60;
+  max-width: calc(100vw - 32px);
+  padding: 9px 14px;
+  border-radius: 999px;
+  background: #111827;
+  color: #fff;
+  font-size: 13px;
+  line-height: 1.4;
+  box-shadow: 0 10px 28px rgba(15, 23, 42, 0.24);
+  transform: translateX(-50%);
+  animation: toast-in 0.18s ease;
+}
+
+.toast[hidden] {
+  display: none;
+}
+
+.toast.is-error {
+  background: #b91c1c;
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}
+
+@media (hover: none) {
+  .card-actions {
+    opacity: 1;
+  }
+}
+
 @media (max-width: 640px) {
   .container {
     padding: 0 14px;
@@ -621,11 +767,17 @@ body.dialog-open {
 @media (prefers-reduced-motion: reduce) {
   .card,
   .search-box,
-  .tab {
+  .tab,
+  .card-actions,
+  .card-action {
     transition: none;
   }
 
   .card:hover {
     transform: none;
+  }
+
+  .toast {
+    animation: none;
   }
 }

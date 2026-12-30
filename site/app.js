@@ -5,6 +5,16 @@
   var PAGE_SIZE = 120;
   var LOGO_BASE =
     (document.querySelector('meta[name="logo-base"]') || {}).content || 'logos/';
+  var CDN_LOGO_BASE = (
+    (document.querySelector('meta[name="cdn-logo-base"]') || {}).content || ''
+  ).trim();
+  if (CDN_LOGO_BASE && CDN_LOGO_BASE.charAt(CDN_LOGO_BASE.length - 1) !== '/') {
+    CDN_LOGO_BASE += '/';
+  }
+  var ICON_DOWNLOAD =
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><path d="M12 4v11m0 0 4-4m-4 4-4-4M5 19h14" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+  var ICON_COPY =
+    '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" stroke="currentColor" stroke-width="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   var MARKET_LABELS = {
     SH: '沪市',
     SZ: '深市',
@@ -33,6 +43,7 @@
 
   var state = {
     all: [],
+    bySymbol: Object.create(null),
     filtered: [],
     query: '',
     market: 'ALL',
@@ -98,6 +109,29 @@
       ? stock.symbol + ' ' + stock.name + '（' + stock.fullName + '）'
       : stock.symbol + ' ' + stock.name;
 
+    var actions = document.createElement('div');
+    actions.className = 'card-actions';
+    var downloadBtn = document.createElement('button');
+    downloadBtn.type = 'button';
+    downloadBtn.className = 'card-action';
+    downloadBtn.dataset.action = 'download';
+    downloadBtn.dataset.symbol = stock.symbol;
+    downloadBtn.title = '下载图片';
+    downloadBtn.setAttribute('aria-label', '下载 ' + stock.symbol + ' 图片');
+    downloadBtn.innerHTML = ICON_DOWNLOAD;
+    var copyBtn = document.createElement('button');
+    copyBtn.type = 'button';
+    copyBtn.className = 'card-action';
+    copyBtn.dataset.action = 'copy';
+    copyBtn.dataset.symbol = stock.symbol;
+    copyBtn.title = '复制图片地址';
+    copyBtn.setAttribute('aria-label', '复制 ' + stock.symbol + ' 图片地址');
+    copyBtn.setAttribute('aria-haspopup', 'menu');
+    copyBtn.innerHTML = ICON_COPY;
+    actions.appendChild(downloadBtn);
+    actions.appendChild(copyBtn);
+    card.appendChild(actions);
+
     var thumb = document.createElement('div');
     thumb.className = stock.light ? 'thumb thumb--dark' : 'thumb';
     var img = document.createElement('img');
@@ -127,6 +161,206 @@
     card.appendChild(name);
     return card;
   }
+
+  function escapeHtml(value) {
+    return String(value).replace(/[&<>"']/g, function (ch) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch];
+    });
+  }
+
+  function escapeMarkdown(value) {
+    return String(value).replace(/([\\\[\]])/g, '\\$1');
+  }
+
+  function logoUrl(stock) {
+    if (CDN_LOGO_BASE) return CDN_LOGO_BASE + encodeURIComponent(stock.symbol) + '.png';
+    try {
+      return new URL(stock.image, location.href).href;
+    } catch (e) {
+      return stock.image;
+    }
+  }
+
+  function copyVariants(stock) {
+    var url = logoUrl(stock);
+    var name = stock.name || stock.symbol;
+    return {
+      url: url,
+      markdown: '![' + escapeMarkdown(name) + '](' + url + ')',
+      html: '<img src="' + escapeHtml(url) + '" alt="' + escapeHtml(name) + '" loading="lazy">',
+    };
+  }
+
+  var toastEl = document.getElementById('toast');
+  var toastTimer = null;
+  function showToast(message, isError) {
+    if (!toastEl) return;
+    toastEl.textContent = message;
+    toastEl.classList.toggle('is-error', !!isError);
+    toastEl.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      toastEl.hidden = true;
+    }, 2200);
+  }
+
+  function fallbackCopy(text) {
+    var textarea = document.createElement('textarea');
+    textarea.value = text;
+    textarea.setAttribute('readonly', '');
+    textarea.style.position = 'fixed';
+    textarea.style.top = '-1000px';
+    textarea.style.opacity = '0';
+    document.body.appendChild(textarea);
+    textarea.select();
+    textarea.setSelectionRange(0, text.length);
+    var ok = false;
+    try {
+      ok = document.execCommand('copy');
+    } catch (e) {
+      ok = false;
+    }
+    textarea.remove();
+    if (!ok) throw new Error('copy failed');
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && window.isSecureContext) {
+      return navigator.clipboard.writeText(text).catch(function () {
+        return fallbackCopy(text);
+      });
+    }
+    return new Promise(function (resolve) {
+      fallbackCopy(text);
+      resolve();
+    });
+  }
+
+  var copyMenu = document.getElementById('copy-menu');
+  var copyMenuStock = null;
+  var copyMenuAnchor = null;
+
+  function openCopyMenu(stock, anchor) {
+    if (!copyMenu) return;
+    copyMenuStock = stock;
+    copyMenuAnchor = anchor;
+    var variants = copyVariants(stock);
+    var samples = copyMenu.querySelectorAll('.copy-menu-sample');
+    for (var i = 0; i < samples.length; i++) {
+      samples[i].textContent = variants[samples[i].dataset.sample] || '';
+    }
+    copyMenu.hidden = false;
+    var rect = anchor.getBoundingClientRect();
+    var menuRect = copyMenu.getBoundingClientRect();
+    var margin = 8;
+    var left = Math.max(
+      margin,
+      Math.min(rect.right - menuRect.width, window.innerWidth - menuRect.width - margin),
+    );
+    var top = rect.bottom + 6;
+    if (top + menuRect.height > window.innerHeight - margin) {
+      top = Math.max(margin, rect.top - menuRect.height - 6);
+    }
+    copyMenu.style.left = left + 'px';
+    copyMenu.style.top = top + 'px';
+    var firstItem = copyMenu.querySelector('.copy-menu-item');
+    if (firstItem) firstItem.focus();
+  }
+
+  function closeCopyMenu(restoreFocus) {
+    if (!copyMenu || copyMenu.hidden) return;
+    var anchor = copyMenuAnchor;
+    var active = document.activeElement;
+    var inside = active && copyMenu.contains(active);
+    copyMenu.hidden = true;
+    copyMenuStock = null;
+    copyMenuAnchor = null;
+    if (restoreFocus && anchor && inside) anchor.focus();
+  }
+
+  function downloadLogo(stock) {
+    var filename = stock.symbol + '.png';
+    fetch(stock.image)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.blob();
+      })
+      .then(function (blob) {
+        var url = URL.createObjectURL(blob);
+        var link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        link.rel = 'noopener';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(function () {
+          URL.revokeObjectURL(url);
+        }, 1500);
+        showToast('已开始下载 ' + filename);
+      })
+      .catch(function () {
+        showToast('下载失败，已在新标签打开图片', true);
+        window.open(new URL(stock.image, location.href).href, '_blank', 'noopener');
+      });
+  }
+
+  gridEl.addEventListener('click', function (event) {
+    var btn = event.target.closest('button[data-action]');
+    if (!btn) return;
+    var stock = state.bySymbol[btn.dataset.symbol];
+    if (!stock) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (btn.dataset.action === 'download') {
+      closeCopyMenu(false);
+      downloadLogo(stock);
+    } else if (btn.dataset.action === 'copy') {
+      if (!copyMenu || copyMenu.hidden || copyMenuAnchor !== btn) {
+        openCopyMenu(stock, btn);
+      } else {
+        closeCopyMenu(true);
+      }
+    }
+  });
+
+  if (copyMenu) {
+    copyMenu.addEventListener('click', function (event) {
+      var item = event.target.closest('.copy-menu-item');
+      if (!item || !copyMenuStock) return;
+      var stock = copyMenuStock;
+      var format = item.dataset.copyFormat;
+      var variants = copyVariants(stock);
+      var labels = { url: 'URL', markdown: 'Markdown', html: 'HTML' };
+      copyText(variants[format])
+        .then(function () {
+          closeCopyMenu(true);
+          showToast('已复制 ' + (labels[format] || '') + ' 链接');
+        })
+        .catch(function () {
+          closeCopyMenu(true);
+          showToast('复制失败，请手动复制', true);
+        });
+    });
+  }
+
+  document.addEventListener('click', function (event) {
+    if (!copyMenu || copyMenu.hidden) return;
+    if (copyMenu.contains(event.target)) return;
+    if (event.target.closest && event.target.closest('button[data-action="copy"]')) return;
+    closeCopyMenu(false);
+  });
+
+  window.addEventListener(
+    'scroll',
+    function () {
+      closeCopyMenu(false);
+    },
+    true,
+  );
+  window.addEventListener('resize', function () {
+    closeCopyMenu(false);
+  });
 
   function appendPage() {
     if (state.rendered >= state.filtered.length) return;
@@ -261,6 +495,11 @@
   }
 
   document.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && copyMenu && !copyMenu.hidden) {
+      event.preventDefault();
+      closeCopyMenu(true);
+      return;
+    }
     if (copyrightDialog && copyrightDialog.hasAttribute('open')) return;
     var target = event.target;
     var editing =
@@ -340,6 +579,10 @@
       })
       .then(function (data) {
         state.all = prepareStocks(data.stocks || []);
+        state.bySymbol = Object.create(null);
+        state.all.forEach(function (stock) {
+          state.bySymbol[stock.symbol] = stock;
+        });
         state.loaded = true;
         var descMeta = document.querySelector('meta[name="description"]');
         if (descMeta) {

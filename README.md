@@ -5,7 +5,7 @@ A 股、港股、美股与加密货币的 Logo 静态数据集，附带一个可
 - 收录：**9,388** 个真实 Logo（A 股/港股 7,868、美股 551、加密货币 969）
 - 图片：`site/logos/<SYMBOL>.png`，单张约 1–6KB，全量约 33MB
 - 索引：`site/stocks.json`（字段见下）
-- 展示页：`site/index.html`（网格 + 搜索 + 市场筛选 + 版权声明）
+- 展示页：`site/index.html`（网格 + 搜索 + 市场筛选 + 卡片下载 / 复制 URL·Markdown·HTML + 版权声明）
 
 ## 目录结构
 
@@ -53,26 +53,27 @@ node scripts/serve-site.mjs --port 8080
 
 ```text
 页面  https://tombcato.github.io/stock-logo-data/site/
-索引  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.0/site/stocks.json
-图片  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.0/site/logos/AAPL.US.png
+索引  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site/stocks.json
+图片  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site/logos/AAPL.US.png
 ```
 
 ```html
 <img
-  src="https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.0/site/logos/600519.SH.png"
+  src="https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site/logos/600519.SH.png"
   loading="lazy"
   alt="贵州茅台"
 />
 ```
 
 ```js
-const BASE = 'https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.0/site';
+const BASE = 'https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site';
 const { stocks } = await (await fetch(`${BASE}/stocks.json`)).json();
 const logoUrl = (symbol) => `${BASE}/logos/${symbol}.png`; // logoUrl('BTC.CRYPTO')
 ```
 
 - 符号规则：`600519.SH`（沪）、`000001.SZ`（深）、`920000.BJ`（北）、`00001.HK`（港）、`AAPL.US`、`BRK.B.US`（美）、`BTC.CRYPTO`（加密货币）
-- 建议用 `@v1.0.0` 这类 tag 固定版本；`@main` 会跟随更新但 CDN 缓存有延迟
+- 建议用 `@v1.0.1` 这类 tag 固定版本；`@main` 会跟随更新但 CDN 缓存有延迟
+- 页面卡片悬停可下载 Logo 或复制图片地址（支持 URL / Markdown / HTML）；复制的地址由 `index.html` 中的 `cdn-logo-base` 控制，默认是 `@main` 的 jsDelivr 地址
 - jsDelivr 对 GitHub 仓库有 50MB 限制，仓库本身约 36MB；重建后请用 `pnpm logos:optimize` 保持体积
 
 ## 数据说明

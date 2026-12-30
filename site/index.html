@@ -4,6 +4,10 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="logo-base" content="logos/" />
+    <meta
+      name="cdn-logo-base"
+      content="https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@main/site/logos/"
+    />
     <title>股票 Logo 图鉴 · A 股 / 港股 / 美股 / 加密货币</title>
     <meta
       name="description"
@@ -181,6 +185,22 @@
       </div>
       <div class="dialog-body" id="copyright-dialog-body"></div>
     </dialog>
+
+    <div id="copy-menu" class="copy-menu" role="menu" aria-label="选择复制格式" hidden>
+      <button type="button" class="copy-menu-item" role="menuitem" data-copy-format="url">
+        <span class="copy-menu-label">复制 URL</span>
+        <span class="copy-menu-sample" data-sample="url"></span>
+      </button>
+      <button type="button" class="copy-menu-item" role="menuitem" data-copy-format="markdown">
+        <span class="copy-menu-label">复制 Markdown</span>
+        <span class="copy-menu-sample" data-sample="markdown"></span>
+      </button>
+      <button type="button" class="copy-menu-item" role="menuitem" data-copy-format="html">
+        <span class="copy-menu-label">复制 HTML</span>
+        <span class="copy-menu-sample" data-sample="html"></span>
+      </button>
+    </div>
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <noscript>
       <div style="text-align: center; padding: 24px; line-height: 1.8">
