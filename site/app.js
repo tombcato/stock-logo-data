@@ -1,0 +1,370 @@
+/* global window, document, IntersectionObserver, URLSearchParams, location, history */
+(function () {
+  'use strict';
+
+  var PAGE_SIZE = 120;
+  var LOGO_BASE =
+    (document.querySelector('meta[name="logo-base"]') || {}).content || 'logos/';
+  var MARKET_LABELS = {
+    SH: '沪市',
+    SZ: '深市',
+    BJ: '北交所',
+    HK: '港股',
+    US: '美股',
+    CRYPTO: '加密货币',
+  };
+  var TABS = [
+    { id: 'ALL', label: '全部' },
+    { id: 'SH', label: '沪市' },
+    { id: 'SZ', label: '深市' },
+    { id: 'BJ', label: '北交所' },
+    { id: 'HK', label: '港股' },
+    { id: 'US', label: '美股' },
+    { id: 'CRYPTO', label: '加密货币' },
+  ];
+
+  var input = document.getElementById('q');
+  var clearBtn = document.getElementById('clear');
+  var tabsEl = document.getElementById('tabs');
+  var gridEl = document.getElementById('grid');
+  var emptyEl = document.getElementById('empty');
+  var generatedEl = document.getElementById('generated');
+  var sentinel = document.getElementById('sentinel');
+
+  var state = {
+    all: [],
+    filtered: [],
+    query: '',
+    market: 'ALL',
+    rendered: 0,
+    loaded: false,
+  };
+
+  /** 归一化：小写、全角转半角、去空白，便于搜索「万科A」匹配「万 科Ａ」 */
+  function normalizeText(value) {
+    return String(value)
+      .toLowerCase()
+      .replace(/[\uff01-\uff5e]/g, function (ch) {
+        return String.fromCharCode(ch.charCodeAt(0) - 0xfee0);
+      })
+      .replace(/\s+/g, '');
+  }
+
+  function prepareStocks(stocks) {
+    return stocks.map(function (item) {
+      var symbol = String(item.s);
+      var name = String(item.n || symbol);
+      var fullName = String(item.f || '');
+      var market = String(item.m || '');
+      return {
+        symbol: symbol,
+        market: market,
+        name: name,
+        fullName: fullName,
+        light: item.l === 1,
+        image: LOGO_BASE + encodeURIComponent(symbol) + '.png',
+        haystack: normalizeText(
+          [symbol, name, fullName, MARKET_LABELS[market] || market].join(' '),
+        ),
+      };
+    });
+  }
+
+  function renderTabs() {
+    var counts = { ALL: state.all.length };
+    state.all.forEach(function (stock) {
+      counts[stock.market] = (counts[stock.market] || 0) + 1;
+    });
+    tabsEl.innerHTML = '';
+    TABS.forEach(function (tab) {
+      var btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tab' + (state.market === tab.id ? ' is-active' : '');
+      btn.dataset.market = tab.id;
+      btn.setAttribute('aria-pressed', state.market === tab.id ? 'true' : 'false');
+      btn.appendChild(document.createTextNode(tab.label + ' '));
+      var count = document.createElement('span');
+      count.className = 'tab-count';
+      count.textContent = String(counts[tab.id] || 0);
+      btn.appendChild(count);
+      tabsEl.appendChild(btn);
+    });
+  }
+
+  function createCard(stock) {
+    var card = document.createElement('article');
+    card.className = 'card';
+    card.title = stock.fullName
+      ? stock.symbol + ' ' + stock.name + '（' + stock.fullName + '）'
+      : stock.symbol + ' ' + stock.name;
+
+    var thumb = document.createElement('div');
+    thumb.className = stock.light ? 'thumb thumb--dark' : 'thumb';
+    var img = document.createElement('img');
+    img.src = stock.image;
+    img.alt = stock.name + ' Logo';
+    img.loading = 'lazy';
+    img.decoding = 'async';
+    img.addEventListener('error', function () {
+      thumb.innerHTML = '';
+      var fallback = document.createElement('span');
+      fallback.className = 'fallback';
+      fallback.textContent = stock.name.slice(0, 1) || '?';
+      thumb.appendChild(fallback);
+    });
+    thumb.appendChild(img);
+
+    var code = document.createElement('div');
+    code.className = 'code';
+    code.textContent = stock.symbol;
+
+    var name = document.createElement('div');
+    name.className = 'name';
+    name.textContent = stock.name;
+
+    card.appendChild(thumb);
+    card.appendChild(code);
+    card.appendChild(name);
+    return card;
+  }
+
+  function appendPage() {
+    if (state.rendered >= state.filtered.length) return;
+    var end = Math.min(state.rendered + PAGE_SIZE, state.filtered.length);
+    var frag = document.createDocumentFragment();
+    for (var i = state.rendered; i < end; i++) {
+      frag.appendChild(createCard(state.filtered[i]));
+    }
+    gridEl.appendChild(frag);
+    state.rendered = end;
+  }
+
+  function syncUrl() {
+    try {
+      var params = new URLSearchParams();
+      if (state.query.trim()) params.set('q', state.query.trim());
+      if (state.market !== 'ALL') params.set('m', state.market);
+      var query = params.toString();
+      history.replaceState(null, '', location.pathname + (query ? '?' + query : ''));
+    } catch (e) {
+      // file:// 等环境下忽略
+    }
+  }
+
+  function applyFilters(sync) {
+    var tokens = state.query
+      .trim()
+      .split(/\s+/)
+      .map(normalizeText)
+      .filter(Boolean);
+    state.filtered = state.all.filter(function (stock) {
+      if (state.market !== 'ALL' && stock.market !== state.market) return false;
+      for (var i = 0; i < tokens.length; i++) {
+        if (stock.haystack.indexOf(tokens[i]) === -1) return false;
+      }
+      return true;
+    });
+    state.rendered = 0;
+    gridEl.innerHTML = '';
+    emptyEl.hidden = state.filtered.length > 0;
+    appendPage();
+    if (sync !== false) syncUrl();
+  }
+
+  var observer = null;
+  if ('IntersectionObserver' in window) {
+    observer = new IntersectionObserver(
+      function (entries) {
+        if (entries.some(function (entry) { return entry.isIntersecting; })) {
+          if (state.rendered < state.filtered.length) appendPage();
+        }
+      },
+      { rootMargin: '600px 0px' },
+    );
+    observer.observe(sentinel);
+  }
+
+  function setMarket(market) {
+    if (state.market === market) return;
+    state.market = market;
+    var buttons = tabsEl.querySelectorAll('.tab');
+    for (var i = 0; i < buttons.length; i++) {
+      var active = buttons[i].dataset.market === market;
+      buttons[i].classList.toggle('is-active', active);
+      buttons[i].setAttribute('aria-pressed', active ? 'true' : 'false');
+    }
+    applyFilters();
+    window.scrollTo({ top: 0, behavior: 'auto' });
+  }
+
+  tabsEl.addEventListener('click', function (event) {
+    var target = event.target.closest('.tab');
+    if (target) setMarket(target.dataset.market);
+  });
+
+  input.addEventListener('input', function () {
+    state.query = input.value;
+    clearBtn.hidden = !input.value;
+    applyFilters();
+  });
+
+  function clearSearch() {
+    input.value = '';
+    state.query = '';
+    clearBtn.hidden = true;
+    applyFilters();
+    input.focus();
+  }
+
+  clearBtn.addEventListener('click', clearSearch);
+
+  var copyrightDialog = document.getElementById('copyright-dialog');
+  var openCopyrightBtn = document.getElementById('open-copyright');
+  var closeCopyrightBtn = document.getElementById('close-copyright');
+  var copyrightBody = document.getElementById('copyright-dialog-body');
+
+  function openCopyright() {
+    if (!copyrightDialog) return;
+    var source = document.querySelector('.copyright');
+    if (source && copyrightBody) {
+      copyrightBody.innerHTML = '';
+      for (var i = 0; i < source.children.length; i++) {
+        var child = source.children[i];
+        if (child.tagName === 'H2') continue;
+        copyrightBody.appendChild(child.cloneNode(true));
+      }
+    }
+    if (typeof copyrightDialog.showModal === 'function') {
+      copyrightDialog.showModal();
+    } else {
+      copyrightDialog.setAttribute('open', '');
+    }
+    document.body.classList.add('dialog-open');
+  }
+
+  function closeCopyright() {
+    if (!copyrightDialog) return;
+    if (typeof copyrightDialog.close === 'function') copyrightDialog.close();
+    else copyrightDialog.removeAttribute('open');
+    document.body.classList.remove('dialog-open');
+  }
+
+  if (openCopyrightBtn) openCopyrightBtn.addEventListener('click', openCopyright);
+  if (closeCopyrightBtn) closeCopyrightBtn.addEventListener('click', closeCopyright);
+  if (copyrightDialog) {
+    copyrightDialog.addEventListener('click', function (event) {
+      if (event.target === copyrightDialog) closeCopyright();
+    });
+    copyrightDialog.addEventListener('close', function () {
+      document.body.classList.remove('dialog-open');
+    });
+  }
+
+  document.addEventListener('keydown', function (event) {
+    if (copyrightDialog && copyrightDialog.hasAttribute('open')) return;
+    var target = event.target;
+    var editing =
+      target &&
+      (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+    if (event.key === '/' && !editing) {
+      event.preventDefault();
+      input.focus();
+      input.select();
+    } else if (event.key === 'Escape' && document.activeElement === input && input.value) {
+      event.preventDefault();
+      clearSearch();
+    }
+  });
+
+  function initFromUrl() {
+    var params = new URLSearchParams(location.search);
+    var q = params.get('q') || '';
+    var m = params.get('m') || 'ALL';
+    state.query = q;
+    input.value = q;
+    clearBtn.hidden = !q;
+    state.market = TABS.some(function (t) { return t.id === m; }) ? m : 'ALL';
+  }
+
+  function enhanceSeo() {
+    try {
+      if (location.protocol !== 'http:' && location.protocol !== 'https:') return;
+      var base = location.origin + location.pathname;
+      var canonical = document.getElementById('canonical');
+      if (canonical) canonical.setAttribute('href', base);
+      var ogUrl = document.getElementById('og-url');
+      if (ogUrl) ogUrl.setAttribute('content', base);
+      var ogImage = document.getElementById('og-image');
+      if (ogImage) {
+        ogImage.setAttribute('content', new URL(ogImage.getAttribute('content'), base).href);
+      }
+      var twitterImage = document.getElementById('twitter-image');
+      if (twitterImage) {
+        twitterImage.setAttribute(
+          'content',
+          new URL(twitterImage.getAttribute('content'), base).href,
+        );
+      }
+      var ld = document.getElementById('ld-json');
+      if (ld) {
+        ld.textContent = JSON.stringify({
+          '@context': 'https://schema.org',
+          '@type': 'WebSite',
+          name: '股票 Logo 图鉴',
+          alternateName: 'Stock Logo Gallery',
+          description: '收录 A 股、港股、美股上市公司 Logo，支持按股票代码、股票简称或公司全称搜索。',
+          url: base,
+          inLanguage: 'zh-CN',
+          potentialAction: {
+            '@type': 'SearchAction',
+            target: {
+              '@type': 'EntryPoint',
+              urlTemplate: base + '?q={search_term_string}',
+            },
+            'query-input': 'required name=search_term_string',
+          },
+        });
+      }
+    } catch (e) {
+      // SEO 增强失败不影响页面
+    }
+  }
+
+  function load() {
+    initFromUrl();
+    enhanceSeo();
+    fetch('stocks.json', { cache: 'no-cache' })
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (data) {
+        state.all = prepareStocks(data.stocks || []);
+        state.loaded = true;
+        var descMeta = document.querySelector('meta[name="description"]');
+        if (descMeta) {
+          descMeta.setAttribute(
+            'content',
+            '收录 ' +
+              state.all.length +
+              ' 个 A 股、港股、美股上市公司 Logo 与加密货币图标，支持按股票代码、股票简称、公司全称或币种符号搜索。',
+          );
+        }
+        generatedEl.textContent = data.generatedAt
+          ? new Date(data.generatedAt).toLocaleDateString('zh-CN')
+          : '--';
+        renderTabs();
+        applyFilters(false);
+      })
+      .catch(function (error) {
+        console.error(error);
+        emptyEl.hidden = false;
+        var title = emptyEl.querySelector('p');
+        var sub = emptyEl.querySelector('.empty-sub');
+        if (title) title.textContent = '数据加载失败';
+        if (sub) sub.textContent = '请通过本地服务器打开（node scripts/serve-site.mjs）';
+      });
+  }
+
+  load();
+})();

@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="logo-base" content="logos/" />
+    <title>股票 Logo 图鉴 · A 股 / 港股 / 美股 / 加密货币</title>
+    <meta
+      name="description"
+      content="收录 A 股、港股、美股上市公司 Logo 与主流加密货币图标，支持按股票代码、股票简称、公司全称或币种符号搜索。"
+    />
+    <meta
+      name="keywords"
+      content="股票Logo,上市公司Logo,A股Logo,港股Logo,美股Logo,加密货币图标,加密货币Logo,币种Logo,BTC,比特币,股票代码,股票简称,股票Logo查询"
+    />
+    <meta name="robots" content="index, follow" />
+    <meta name="theme-color" content="#2563eb" />
+    <meta name="application-name" content="股票 Logo 图鉴" />
+    <link rel="canonical" id="canonical" href="./" />
+    <link rel="icon" type="image/svg+xml" href="favicon.svg" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="股票 Logo 图鉴" />
+    <meta property="og:title" content="股票 Logo 图鉴 · A 股 / 港股 / 美股 / 加密货币" />
+    <meta
+      property="og:description"
+      content="收录 A 股、港股、美股上市公司 Logo 与主流加密货币图标，支持按股票代码、股票简称、公司全称或币种符号搜索。"
+    />
+    <meta property="og:image" id="og-image" content="og-cover.png" />
+    <meta property="og:locale" content="zh_CN" />
+    <meta property="og:url" id="og-url" content="./" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="股票 Logo 图鉴 · A 股 / 港股 / 美股 / 加密货币" />
+    <meta
+      name="twitter:description"
+      content="收录 A 股、港股、美股上市公司 Logo 与主流加密货币图标，支持按股票代码、股票简称、公司全称或币种符号搜索。"
+    />
+    <meta name="twitter:image" id="twitter-image" content="og-cover.png" />
+    <script type="application/ld+json" id="ld-json">
+      {
+        "@context": "https://schema.org",
+        "@type": "WebSite",
+        "name": "股票 Logo 图鉴",
+        "alternateName": "Stock Logo Gallery",
+        "description": "收录 A 股、港股、美股上市公司 Logo 与主流加密货币图标，支持按股票代码、股票简称、公司全称或币种符号搜索。",
+        "inLanguage": "zh-CN"
+      }
+    </script>
+    <link rel="stylesheet" href="style.css" />
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="container topbar-inner">
+        <div class="brand-row">
+          <div class="brand">
+            <div class="brand-mark" aria-hidden="true">
+              <svg viewBox="0 0 40 40" fill="none">
+                <defs>
+                  <linearGradient
+                    id="brand-gradient"
+                    x1="4"
+                    y1="2"
+                    x2="36"
+                    y2="38"
+                    gradientUnits="userSpaceOnUse"
+                  >
+                    <stop offset="0" stop-color="#38bdf8" />
+                    <stop offset="1" stop-color="#6366f1" />
+                  </linearGradient>
+                </defs>
+                <rect width="40" height="40" rx="11" fill="url(#brand-gradient)" />
+                <rect x="9" y="21" width="5" height="10" rx="2" fill="#fff" fill-opacity="0.78" />
+                <rect x="17.5" y="16" width="5" height="15" rx="2" fill="#fff" fill-opacity="0.9" />
+                <rect x="26" y="10" width="5" height="21" rx="2" fill="#fff" />
+                <circle cx="28.5" cy="10" r="3" fill="#fde68a" stroke="#fff" stroke-width="1.5" />
+              </svg>
+            </div>
+            <div>
+              <h1>股票 Logo 图鉴</h1>
+              <p class="subtitle">A 股 · 港股 · 美股 · 加密货币 图标速查</p>
+            </div>
+          </div>
+          <div class="top-actions">
+            <button type="button" class="copyright-link" id="open-copyright">版权声明</button>
+            <p class="updated">
+              <span class="updated-label">数据更新：</span><span id="generated">--</span>
+            </p>
+          </div>
+        </div>
+
+        <div class="search-box">
+          <svg class="search-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path
+              d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </svg>
+          <input
+            id="q"
+            type="text"
+            inputmode="search"
+            placeholder="搜索股票代码、简称、公司全称或币种，如 600519 / 茅台 / AAPL / BTC"
+            autocomplete="off"
+            spellcheck="false"
+            aria-label="搜索股票"
+          />
+          <button id="clear" class="clear-btn" type="button" aria-label="清空搜索" hidden>
+            ×
+          </button>
+          <kbd class="kbd" aria-hidden="true">/</kbd>
+        </div>
+
+        <nav id="tabs" class="tabs" aria-label="按市场筛选"></nav>
+      </div>
+    </header>
+
+    <main class="container">
+      <div id="grid" class="grid"></div>
+
+      <div id="empty" class="empty" hidden>
+        <div class="empty-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none">
+            <path
+              d="M21 21l-4.35-4.35M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          </svg>
+        </div>
+        <p>没有找到匹配的股票</p>
+        <p class="empty-sub">试试输入 6 位代码、5 位港股代码、美股代码、公司简称或币种符号</p>
+      </div>
+
+      <div id="sentinel" class="sentinel" aria-hidden="true"></div>
+    </main>
+
+    <footer class="footer container">
+      <section class="copyright" aria-labelledby="copyright-title">
+        <h2 id="copyright-title">版权声明</h2>
+        <p>
+          本站是股票 Logo 检索与展示工具，与任何证券交易所、上市公司、数据服务商均无关联，也不构成任何投资建议。
+        </p>
+        <p>
+          站内展示的公司名称、Logo、商标及图片，其版权与商标权均归各自权利人所有。本站仅以识别性、信息检索为目的进行展示，不代表本站获得权利人的授权、认可或背书；请勿将其用于商业宣传、误导性使用或冒充官方。如相关权利人认为展示内容侵犯其合法权益，请联系站点维护者，我们将及时核实并删除或更正。
+        </p>
+        <p>
+          数据来源：A 股 Logo 来自同花顺 F10 公开页面，港股 Logo 来自同花顺公开图片服务；美股 Logo 来自
+          <a
+            href="https://github.com/nvstly/icons"
+            target="_blank"
+            rel="noopener noreferrer"
+            >NVSTly Ticker Logos（Trade Hub Logo Pack）</a
+          >，依据
+          <a
+            href="https://creativecommons.org/licenses/by-nc-sa/4.0/"
+            target="_blank"
+            rel="noopener noreferrer"
+            >CC BY-NC-SA 4.0</a
+          >
+          许可仅限非商业使用，部分补充图标来自
+          <a href="https://logoapi.sh/" target="_blank" rel="noopener noreferrer">LogoAPI</a>；加密货币图标来自
+          <a href="https://www.coingecko.com/" target="_blank" rel="noopener noreferrer">CoinGecko</a>
+          公开数据（市值排名前 1000，版权归各项目所有）。美股收录范围为标普 500、中概股与主流 ETF。未收录到真实 Logo 的公司不在此展示，本站亦不保证数据的完整性、准确性或时效性，不对因使用本站内容产生的损失负责。
+        </p>
+      </section>
+    </footer>
+
+    <dialog
+      id="copyright-dialog"
+      class="copyright-dialog"
+      aria-labelledby="copyright-dialog-title"
+    >
+      <div class="dialog-head">
+        <h2 id="copyright-dialog-title">版权声明</h2>
+        <button type="button" class="dialog-close" id="close-copyright" aria-label="关闭版权声明">
+          ×
+        </button>
+      </div>
+      <div class="dialog-body" id="copyright-dialog-body"></div>
+    </dialog>
+
+    <noscript>
+      <div style="text-align: center; padding: 24px; line-height: 1.8">
+        <h2>股票 Logo 图鉴</h2>
+        <p>
+          收录 A 股（沪市、深市、北交所）、港股、美股上市公司 Logo 与主流加密货币图标，支持按股票代码、股票简称、公司全称或币种符号搜索。请启用
+          JavaScript 以使用完整功能。
+        </p>
+      </div>
+    </noscript>
+  </body>
+</html>

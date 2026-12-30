@@ -1,0 +1,24 @@
+{
+  "name": "stock-logo-data",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A 股 / 港股 / 美股 / 加密货币 Logo 静态数据集与展示站点（纯静态，可直接部署或经 jsDelivr 引用）",
+  "type": "module",
+  "scripts": {
+    "site:build": "node scripts/build-site.mjs",
+    "site:preview": "node scripts/serve-site.mjs",
+    "logos:optimize": "node scripts/optimize-logos.mjs",
+    "data:download": "node scripts/download-all-logos.mjs",
+    "data:us:import": "node scripts/import-us-icons.mjs",
+    "data:us:trim": "node scripts/trim-us-logos.mjs",
+    "data:us:rank": "node scripts/rank-us-logos.mjs",
+    "data:crypto:import": "node scripts/import-crypto-icons.mjs",
+    "data:crypto:fetch": "node scripts/fetch-crypto-coingecko.mjs"
+  },
+  "engines": {
+    "node": ">=18.17"
+  },
+  "devDependencies": {
+    "sharp": "^0.35.6"
+  }
+}
