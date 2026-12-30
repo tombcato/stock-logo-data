@@ -1,6 +1,6 @@
 {
   "name": "stock-logo-data",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "description": "A 股 / 港股 / 美股 / 加密货币 Logo 静态数据集与展示站点（纯静态，可直接部署或经 jsDelivr 引用）",
   "type": "module",
@@ -19,6 +19,7 @@
     "node": ">=18.17"
   },
   "devDependencies": {
+    "pinyin-pro": "^3.29.5",
     "sharp": "^0.35.6"
   }
 }

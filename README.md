@@ -5,7 +5,7 @@ A 股、港股、美股与加密货币的 Logo 静态数据集，附带一个可
 - 收录：**9,388** 个真实 Logo（A 股/港股 7,868、美股 551、加密货币 969）
 - 图片：`site/logos/<SYMBOL>.png`，单张约 1–6KB，全量约 33MB
 - 索引：`site/stocks.json`（字段见下）
-- 展示页：`site/index.html`（网格 + 搜索 + 市场筛选 + 卡片下载 / 复制 URL·Markdown·HTML + 版权声明）
+- 展示页：`site/index.html`（网格 + 拼音首字母搜索 + 搜索历史/热门搜索 + 市场筛选 + 主题切换（跟随系统/浅色/深色） + 卡片下载 / 复制 URL·Markdown·HTML + 版权声明）
 
 ## 目录结构
 
@@ -14,7 +14,7 @@ site/                         可直接部署的完整静态站点
   index.html / style.css / app.js
   stocks.json                 前端使用的轻量索引
   logos/<SYMBOL>.png          优化后的发布图片（仓库唯一一份图片）
-  favicon.svg / robots.txt / og-cover.png
+  favicon.svg / robots.txt / sitemap.xml / og-cover.png
 assets/logos/
   manifest.json               完整元数据（含 found / not_found 统计、来源、尺寸、hash）
   LICENSE-us-icons.txt        美股图标来源授权说明
@@ -30,6 +30,8 @@ scripts/
   rank-us-logos.mjs           美股按腾讯行情市值写入排名
   lib/                        纯 JS 工具（parsePng / parseSymbol / stock-client）
 .nojekyll                     供 GitHub Pages 直接部署
+LICENSE                       代码 MIT 许可（Logo 与数据不在许可范围内）
+ATTRIBUTION.md                数据来源、版权与使用限制说明
 ```
 
 > `assets/logos/*.png`（采集源文件）与 `.progress.jsonl` 已在 `.gitignore` 中忽略；仓库只跟踪 `site/logos` 一份图片。抓取与维护脚本都在 `scripts/`；旧 TypeScript 在线取图库（`src/`）已移至本地 `.legacy/`，不参与仓库发布。
@@ -53,26 +55,26 @@ node scripts/serve-site.mjs --port 8080
 
 ```text
 页面  https://tombcato.github.io/stock-logo-data/site/
-索引  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site/stocks.json
-图片  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site/logos/AAPL.US.png
+索引  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.1.0/site/stocks.json
+图片  https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.1.0/site/logos/AAPL.US.png
 ```
 
 ```html
 <img
-  src="https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site/logos/600519.SH.png"
+  src="https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.1.0/site/logos/600519.SH.png"
   loading="lazy"
   alt="贵州茅台"
 />
 ```
 
 ```js
-const BASE = 'https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.0.1/site';
+const BASE = 'https://cdn.jsdelivr.net/gh/tombcato/stock-logo-data@v1.1.0/site';
 const { stocks } = await (await fetch(`${BASE}/stocks.json`)).json();
 const logoUrl = (symbol) => `${BASE}/logos/${symbol}.png`; // logoUrl('BTC.CRYPTO')
 ```
 
 - 符号规则：`600519.SH`（沪）、`000001.SZ`（深）、`920000.BJ`（北）、`00001.HK`（港）、`AAPL.US`、`BRK.B.US`（美）、`BTC.CRYPTO`（加密货币）
-- 建议用 `@v1.0.1` 这类 tag 固定版本；`@main` 会跟随更新但 CDN 缓存有延迟
+- 建议用 `@v1.1.0` 这类 tag 固定版本；`@main` 会跟随更新但 CDN 缓存有延迟
 - 页面卡片悬停可下载 Logo 或复制图片地址（支持 URL / Markdown / HTML）；复制的地址由 `index.html` 中的 `cdn-logo-base` 控制，默认是 `@main` 的 jsDelivr 地址
 - jsDelivr 对 GitHub 仓库有 50MB 限制，仓库本身约 36MB；重建后请用 `pnpm logos:optimize` 保持体积
 
@@ -88,6 +90,7 @@ const logoUrl = (symbol) => `${BASE}/logos/${symbol}.png`; // logoUrl('BTC.CRYPT
 | `m` | 市场：`SH` / `SZ` / `BJ` / `HK` / `US` / `CRYPTO` |
 | `r` | 市值排名（`US`、`CRYPTO` 记录；0 表示无排名，排最后） |
 | `l` | 1 表示白色系 Logo，前端使用深色缩略图背景（仅部分美股） |
+| `p` | 简称/全称的拼音首字母（用于拼音搜索，如 贵州茅台 → `gzmt`；仅部分记录有值） |
 
 ### 收录范围
 
@@ -105,7 +108,7 @@ const logoUrl = (symbol) => `${BASE}/logos/${symbol}.png`; // logoUrl('BTC.CRYPT
 ## 维护
 
 ```bash
-pnpm install                    # 抓取脚本无需额外依赖；仅 logos:optimize 需要 sharp
+pnpm install                    # site:build 需要 pinyin-pro，logos:optimize 需要 sharp
 pnpm site:build                 # 从 assets/logos/manifest.json 生成 site/stocks.json 并同步图片
 pnpm logos:optimize             # 压缩 assets/logos PNG 并同步 site/logos，更新 manifest bytes/hash
 pnpm site:preview               # 本地预览
@@ -144,3 +147,4 @@ pnpm data:us:rank               # 腾讯行情市值排名
 - 公司名称、Logo、商标版权归各自权利人所有，仅用于识别性展示，不代表获得授权或背书
 - A 股/港股 Logo 来自同花顺公开页面；美股来自 NVSTly Ticker Logos（**CC BY-NC-SA 4.0，仅限非商业**）并部分补充自 LogoAPI；加密货币来自 CoinGecko 公开数据
 - 侵权可联系维护者核实并删除或更正；完整声明见站点页脚与“版权声明”弹窗
+- 仓库级说明：[LICENSE](./LICENSE)（代码 MIT）与 [ATTRIBUTION.md](./ATTRIBUTION.md)（Logo/数据版权与来源，不在 MIT 范围内）

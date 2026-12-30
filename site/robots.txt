@@ -1,2 +1,4 @@
 User-agent: *
 Allow: /
+
+Sitemap: https://tombcato.github.io/stock-logo-data/site/sitemap.xml

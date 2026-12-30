@@ -12,6 +12,7 @@
  *   m = 市场（SH / SZ / BJ / HK / US / CRYPTO）
  *   r = 市值排名（US / CRYPTO 记录；0 表示无排名，排在最后）
  *   l = 1 表示白色系 Logo（前端需深色缩略图背景，仅部分美股）
+ *   p = 简称/全称的拼音首字母（前端用于拼音首字母搜索）
  *
  * 用法：node scripts/build-site.mjs
  */
@@ -19,6 +20,7 @@ import { copyFile, mkdir, readFile, readdir, stat, unlink, writeFile } from 'nod
 import { dirname, join, resolve } from 'node:path';
 import { inflateSync } from 'node:zlib';
 import { fileURLToPath } from 'node:url';
+import { pinyin } from 'pinyin-pro';
 import { parseSymbol } from './lib/symbol.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -27,7 +29,22 @@ const MANIFEST = join(LOGO_DIR, 'manifest.json');
 const UNIVERSE = join(ROOT, 'node_modules', '.cache', 'stock-logo', 'universe.json');
 const SITE = join(ROOT, 'site');
 const SITE_LOGOS = join(SITE, 'logos');
+const SITE_URL = 'https://tombcato.github.io/stock-logo-data/site/';
 const MARKET_ORDER = { SH: 0, SZ: 1, BJ: 2, HK: 3, US: 4, CRYPTO: 5 };
+
+/** 生成拼音首字母串（英文/数字原样保留，去掉符号与空白） */
+function pinyinInitials(text) {
+  const raw = String(text ?? '');
+  if (!raw) return '';
+  try {
+    return pinyin(raw, { pattern: 'first', toneType: 'none', type: 'array' })
+      .join('')
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, '');
+  } catch {
+    return '';
+  }
+}
 
 async function loadShortNames() {
   const map = new Map();
@@ -230,6 +247,10 @@ async function main() {
       };
       if (market === 'CRYPTO' || market === 'US') record.r = Number(item.rank) || 0;
       if (lightLogos.has(symbol)) record.l = 1;
+      const initials = Array.from(
+        new Set([pinyinInitials(shortName), pinyinInitials(fullName)].filter(Boolean)),
+      ).join(' ');
+      if (initials) record.p = initials;
       return record;
     })
     .sort((a, b) => {
@@ -244,12 +265,36 @@ async function main() {
     });
 
   await mkdir(SITE, { recursive: true });
+  const generatedAt = new Date().toISOString();
   const payload = {
-    generatedAt: new Date().toISOString(),
+    generatedAt,
     total: records.length,
     stocks: records,
   };
   await writeFile(join(SITE, 'stocks.json'), JSON.stringify(payload), 'utf8');
+
+  const lastmod = generatedAt.slice(0, 10);
+  await writeFile(
+    join(SITE, 'sitemap.xml'),
+    [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      '  <url>',
+      `    <loc>${SITE_URL}</loc>`,
+      `    <lastmod>${lastmod}</lastmod>`,
+      '    <changefreq>weekly</changefreq>',
+      '    <priority>1.0</priority>',
+      '  </url>',
+      '</urlset>',
+      '',
+    ].join('\n'),
+    'utf8',
+  );
+  await writeFile(
+    join(SITE, 'robots.txt'),
+    ['User-agent: *', 'Allow: /', '', `Sitemap: ${SITE_URL}sitemap.xml`, ''].join('\n'),
+    'utf8',
+  );
 
   const logoStats = await syncLogos(found);
   const byMarket = {};

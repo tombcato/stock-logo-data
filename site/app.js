@@ -32,14 +32,94 @@
     { id: 'US', label: '美股' },
     { id: 'CRYPTO', label: '加密货币' },
   ];
+  var HOT_SEARCHES = [
+    { label: '贵州茅台', q: '600519' },
+    { label: '平安银行', q: '000001' },
+    { label: '腾讯控股', q: '00700' },
+    { label: 'Apple', q: 'AAPL' },
+    { label: 'NVIDIA', q: 'NVDA' },
+    { label: '比特币', q: 'BTC' },
+    { label: 'Ethereum', q: 'ETH' },
+    { label: '阿里巴巴', q: 'BABA' },
+  ];
+  var HISTORY_KEY = 'stock-logo-search-history';
+  var MAX_HISTORY = 8;
+  var THEME_KEY = 'stock-logo-theme';
+  var THEME_MODES = ['system', 'light', 'dark'];
+  var THEME_LABELS = { system: '跟随系统', light: '浅色', dark: '深色' };
+  var THEME_ICONS = {
+    system:
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="2"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17Z" fill="currentColor"/></svg>',
+    light:
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="4.2" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M18.7 5.3l-1.6 1.6M6.9 17.1l-1.6 1.6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    dark:
+      '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7Z" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  };
 
   var input = document.getElementById('q');
   var clearBtn = document.getElementById('clear');
   var tabsEl = document.getElementById('tabs');
   var gridEl = document.getElementById('grid');
   var emptyEl = document.getElementById('empty');
+  var emptySuggestEl = document.getElementById('empty-suggest');
   var generatedEl = document.getElementById('generated');
   var sentinel = document.getElementById('sentinel');
+  var searchPanel = document.getElementById('search-panel');
+  var historyGroup = document.getElementById('history-group');
+  var historyChips = document.getElementById('history-chips');
+  var hotChips = document.getElementById('hot-chips');
+  var clearHistoryBtn = document.getElementById('clear-history');
+  var themeToggle = document.getElementById('theme-toggle');
+  var themeMode = 'system';
+  var darkQuery = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+
+  function readThemeMode() {
+    try {
+      var stored = localStorage.getItem(THEME_KEY);
+      return THEME_MODES.indexOf(stored) === -1 ? 'system' : stored;
+    } catch (e) {
+      return 'system';
+    }
+  }
+
+  function applyTheme(mode, persist) {
+    themeMode = THEME_MODES.indexOf(mode) === -1 ? 'system' : mode;
+    var dark = themeMode === 'dark' || (themeMode === 'system' && darkQuery && darkQuery.matches);
+    document.documentElement.classList.toggle('theme-dark', !!dark);
+    document.documentElement.dataset.theme = themeMode;
+    var meta = document.querySelector('meta[name="theme-color"]');
+    if (meta) meta.setAttribute('content', dark ? '#0b1020' : '#2563eb');
+    if (persist) {
+      try {
+        if (themeMode === 'system') localStorage.removeItem(THEME_KEY);
+        else localStorage.setItem(THEME_KEY, themeMode);
+      } catch (e) {
+        // 忽略存储异常
+      }
+    }
+    if (themeToggle) {
+      var label = '切换主题（当前：' + THEME_LABELS[themeMode] + '）';
+      themeToggle.title = label;
+      themeToggle.setAttribute('aria-label', label);
+      themeToggle.dataset.themeMode = themeMode;
+      themeToggle.innerHTML = THEME_ICONS[themeMode];
+    }
+  }
+
+  function cycleTheme() {
+    var index = THEME_MODES.indexOf(themeMode);
+    applyTheme(THEME_MODES[(index + 1) % THEME_MODES.length], true);
+  }
+
+  if (themeToggle) themeToggle.addEventListener('click', cycleTheme);
+  if (darkQuery) {
+    var onSystemThemeChange = function () {
+      if (themeMode === 'system') applyTheme('system', false);
+    };
+    if (darkQuery.addEventListener) darkQuery.addEventListener('change', onSystemThemeChange);
+    else if (darkQuery.addListener) darkQuery.addListener(onSystemThemeChange);
+  }
+  applyTheme(readThemeMode(), false);
 
   var state = {
     all: [],
@@ -75,7 +155,14 @@
         light: item.l === 1,
         image: LOGO_BASE + encodeURIComponent(symbol) + '.png',
         haystack: normalizeText(
-          [symbol, name, fullName, MARKET_LABELS[market] || market].join(' '),
+          [
+            symbol,
+            symbol.replace(/[.-]/g, ''),
+            name,
+            fullName,
+            item.p || '',
+            MARKET_LABELS[market] || market,
+          ].join(' '),
         ),
       };
     });
@@ -385,6 +472,123 @@
     }
   }
 
+  function loadHistory() {
+    try {
+      var raw = localStorage.getItem(HISTORY_KEY);
+      var list = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(list)) return [];
+      return list
+        .filter(function (item) {
+          return typeof item === 'string' && item.trim();
+        })
+        .slice(0, MAX_HISTORY);
+    } catch (e) {
+      return [];
+    }
+  }
+
+  function saveHistoryList(list) {
+    try {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    } catch (e) {
+      // 隐私模式或存储不可用时忽略
+    }
+  }
+
+  function createChip(label, query) {
+    var btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'search-chip';
+    btn.dataset.q = query;
+    btn.textContent = label;
+    return btn;
+  }
+
+  function renderSearchPanel() {
+    if (hotChips) {
+      hotChips.innerHTML = '';
+      HOT_SEARCHES.forEach(function (item) {
+        hotChips.appendChild(createChip(item.label, item.q));
+      });
+    }
+    var history = loadHistory();
+    if (historyGroup && historyChips) {
+      historyGroup.hidden = history.length === 0;
+      historyChips.innerHTML = '';
+      history.forEach(function (term) {
+        historyChips.appendChild(createChip(term, term));
+      });
+    }
+  }
+
+  function renderEmptySuggest() {
+    if (!emptySuggestEl) return;
+    emptySuggestEl.innerHTML = '';
+    HOT_SEARCHES.slice(0, 6).forEach(function (item) {
+      emptySuggestEl.appendChild(createChip(item.label, item.q));
+    });
+  }
+
+  function updateSearchPanel() {
+    if (!searchPanel) return;
+    var shouldShow = document.activeElement === input && !input.value.trim();
+    if (shouldShow) {
+      renderSearchPanel();
+      searchPanel.hidden = false;
+    } else {
+      searchPanel.hidden = true;
+    }
+  }
+
+  function addHistory(term) {
+    var value = String(term || '').trim();
+    if (!value) return;
+    var list = loadHistory().filter(function (item) {
+      return item !== value;
+    });
+    list.unshift(value);
+    saveHistoryList(list.slice(0, MAX_HISTORY));
+    renderSearchPanel();
+  }
+
+  var filterTimer = null;
+  var historyTimer = null;
+
+  function flushFilters() {
+    if (filterTimer) {
+      clearTimeout(filterTimer);
+      filterTimer = null;
+    }
+    applyFilters();
+  }
+
+  function applyQuery(q) {
+    input.value = q;
+    state.query = q;
+    clearBtn.hidden = !q;
+    if (searchPanel) searchPanel.hidden = true;
+    if (historyTimer) {
+      clearTimeout(historyTimer);
+      historyTimer = null;
+    }
+    flushFilters();
+    if (q) addHistory(q);
+    input.focus();
+  }
+
+  function scheduleHistoryRecord() {
+    if (historyTimer) clearTimeout(historyTimer);
+    var value = input.value.trim();
+    if (!value) {
+      historyTimer = null;
+      return;
+    }
+    historyTimer = setTimeout(function () {
+      historyTimer = null;
+      addHistory(input.value.trim());
+    }, 1200);
+  }
+
   function applyFilters(sync) {
     var tokens = state.query
       .trim()
@@ -401,6 +605,7 @@
     state.rendered = 0;
     gridEl.innerHTML = '';
     emptyEl.hidden = state.filtered.length > 0;
+    if (!emptyEl.hidden) renderEmptySuggest();
     appendPage();
     if (sync !== false) syncUrl();
   }
@@ -427,7 +632,7 @@
       buttons[i].classList.toggle('is-active', active);
       buttons[i].setAttribute('aria-pressed', active ? 'true' : 'false');
     }
-    applyFilters();
+    flushFilters();
     window.scrollTo({ top: 0, behavior: 'auto' });
   }
 
@@ -436,18 +641,54 @@
     if (target) setMarket(target.dataset.market);
   });
 
+  input.addEventListener('focus', updateSearchPanel);
   input.addEventListener('input', function () {
     state.query = input.value;
     clearBtn.hidden = !input.value;
-    applyFilters();
+    if (!input.value.trim()) updateSearchPanel();
+    else if (searchPanel) searchPanel.hidden = true;
+    if (filterTimer) clearTimeout(filterTimer);
+    filterTimer = setTimeout(function () {
+      filterTimer = null;
+      applyFilters();
+    }, 80);
+    scheduleHistoryRecord();
+  });
+  input.addEventListener('keydown', function (event) {
+    if (event.key === 'Enter' && input.value.trim()) {
+      addHistory(input.value.trim());
+      if (searchPanel) searchPanel.hidden = true;
+      flushFilters();
+    }
+  });
+
+  function handleSearchChipClick(event) {
+    if (event.target.closest && event.target.closest('#clear-history')) {
+      saveHistoryList([]);
+      renderSearchPanel();
+      input.focus();
+      return;
+    }
+    var chip = event.target.closest('.search-chip');
+    if (chip && chip.dataset.q !== undefined) applyQuery(chip.dataset.q);
+  }
+
+  if (searchPanel) searchPanel.addEventListener('click', handleSearchChipClick);
+  if (emptySuggestEl) emptySuggestEl.addEventListener('click', handleSearchChipClick);
+
+  document.addEventListener('click', function (event) {
+    if (!searchPanel || searchPanel.hidden) return;
+    if (event.target.closest && event.target.closest('.search-wrap')) return;
+    searchPanel.hidden = true;
   });
 
   function clearSearch() {
     input.value = '';
     state.query = '';
     clearBtn.hidden = true;
-    applyFilters();
+    flushFilters();
     input.focus();
+    updateSearchPanel();
   }
 
   clearBtn.addEventListener('click', clearSearch);
@@ -498,6 +739,11 @@
     if (event.key === 'Escape' && copyMenu && !copyMenu.hidden) {
       event.preventDefault();
       closeCopyMenu(true);
+      return;
+    }
+    if (event.key === 'Escape' && searchPanel && !searchPanel.hidden) {
+      event.preventDefault();
+      searchPanel.hidden = true;
       return;
     }
     if (copyrightDialog && copyrightDialog.hasAttribute('open')) return;
